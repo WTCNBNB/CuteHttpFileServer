@@ -280,6 +280,177 @@
     }
   }
 
+  function rowName(row) {
+    return row.cells[0]?.querySelector('.iconFilenameContainer a')?.textContent;
+  }
+
+  function mountFileSearch(toolbar, files, tableBody) {
+    const searchControl = document.querySelector('#searchCtrl');
+    const search = searchControl?.querySelector('#searchText');
+    if (!search || !tableBody) return;
+
+    searchControl.classList.remove('col-lg-3', 'col-md-3', 'col-sm-8', 'col-xs-10');
+    search.type = 'search';
+    search.setAttribute('aria-label', '搜索文件名');
+    search.removeAttribute('set-lan');
+    for (const [id, label] of [
+      ['searchMenuBtn', '切换搜索范围'],
+      ['btnSearch', '执行全站文件名搜索'],
+    ]) {
+      const button = searchControl.querySelector('#' + id);
+      if (!button) continue;
+      button.setAttribute('role', 'button');
+      button.setAttribute('aria-label', label);
+      button.tabIndex = 0;
+      button.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.click();
+      });
+    }
+    toolbar.prepend(searchControl);
+
+    const result = document.createElement('p');
+    result.dataset.fileSearchStatus = '';
+    result.setAttribute('role', 'status');
+    result.hidden = true;
+    files.insertBefore(result, toolbar.nextSibling);
+
+    const isGlobal = () => Number(window.searchMode) === 2;
+    const fold = text => text.normalize('NFC').toLocaleLowerCase();
+
+    function filterByName() {
+      const keyword = isGlobal() ? '' : fold(search.value.trim());
+      let filesInDirectory = 0;
+      let matches = 0;
+      for (const row of tableBody.rows) {
+        const name = rowName(row);
+        if (name === undefined) continue;
+        filesInDirectory++;
+        const matchesName = !keyword || fold(name).includes(keyword);
+        row.hidden = !matchesName;
+        if (matchesName) matches++;
+      }
+      result.hidden = !keyword || filesInDirectory === 0;
+      result.textContent = matches ? '找到 ' + matches + ' 项' : '没有匹配的文件或文件夹。';
+    }
+
+    function updatePlaceholder() {
+      search.placeholder = isGlobal() ? '全站搜索文件名' : '搜索当前目录文件名';
+    }
+
+    search.addEventListener('input', filterByName);
+    search.addEventListener('compositionend', filterByName);
+    search.addEventListener('keydown', event => {
+      if (isGlobal() || event.key !== 'Escape' || !search.value) return;
+      event.preventDefault();
+      search.value = '';
+      filterByName();
+    });
+    // Use the native keyboard handler for its existing whole-server search only.
+    search.addEventListener('keyup', event => {
+      if (!isGlobal() || event.isComposing) event.stopImmediatePropagation();
+    }, true);
+
+    let lastGlobalMode = isGlobal();
+    searchControl.addEventListener('click', event => {
+      if (!event.target.closest('.dropdown-menu a') || lastGlobalMode === isGlobal()) return;
+      lastGlobalMode = isGlobal();
+      if (!lastGlobalMode) {
+        const keyword = search.value;
+        window.list();
+        search.value = keyword;
+      }
+      updatePlaceholder();
+      filterByName();
+    });
+    new MutationObserver(filterByName).observe(tableBody, { childList: true });
+    updatePlaceholder();
+  }
+
+  function mountFileSorting(toolbar, table) {
+    const control = document.querySelector('#chfs-file-sort');
+    const select = control?.querySelector('select');
+    const tableBody = table.tBodies[0];
+    const nativeTable = window.jQuery?.(table);
+    if (!select || !tableBody || !nativeTable?.tablesortby) return;
+
+    const columns = ['name', 'size', 'time'];
+    const typePreference = 'chfsDirectoryTypeSort';
+    const collator = new Intl.Collator(document.documentElement.lang || undefined,
+      { sensitivity: 'base', numeric: true });
+    const headers = Array.from(table.tHead.rows[0].cells);
+    const nativeMarker = () => headers.find(header =>
+      header.classList.contains('sort_asc') || header.classList.contains('sort_desc')
+    );
+
+    function sortByType() {
+      const rows = Array.from(tableBody.rows);
+      if (rows.length < 2 || rows.some(row => !row.cells[0]?.hasAttribute('data-sort'))) return;
+      const entries = rows.map(row => {
+        const folder = row.cells[1].dataset.sort === '-1';
+        const name = rowName(row) ?? row.cells[0].textContent;
+        const dot = name.lastIndexOf('.');
+        return { row, folder, name, extension: !folder && dot > 0 ? name.slice(dot + 1) : '' };
+      });
+      const direction = select.value === 'type-desc' ? -1 : 1;
+      entries.sort((a, b) => {
+        if (a.folder !== b.folder) return a.folder ? -1 : 1;
+        if (Boolean(a.extension) !== Boolean(b.extension)) return a.extension ? -1 : 1;
+        return direction * collator.compare(a.extension, b.extension) || collator.compare(a.name, b.name);
+      });
+      if (entries.every((entry, index) => entry.row === rows[index])) return;
+      // Preserve the native rows and their events without observing our own moves.
+      rowsObserver.disconnect();
+      tableBody.append(...entries.map(entry => entry.row));
+      rowsObserver.observe(tableBody, { childList: true });
+    }
+
+    function selectNativeOrder() {
+      const marker = nativeMarker();
+      if (!marker || !columns[marker.cellIndex]) return;
+      localStorage.removeItem(typePreference);
+      select.value = columns[marker.cellIndex] + (marker.classList.contains('sort_desc') ? '-desc' : '-asc');
+    }
+
+    function applyTypeOrder() {
+      localStorage.setItem(typePreference, select.value);
+      for (const header of headers) header.classList.remove('sort_asc', 'sort_desc');
+      nativeTable.settablesortmarkers();
+      sortByType();
+    }
+
+    const rowsObserver = new MutationObserver(() => {
+      if (select.value.startsWith('type-')) sortByType();
+    });
+    rowsObserver.observe(tableBody, { childList: true });
+    toolbar.append(control);
+    control.hidden = false;
+
+    const savedType = localStorage.getItem(typePreference);
+    if (savedType === 'type-asc' || savedType === 'type-desc') {
+      select.value = savedType;
+      applyTypeOrder();
+    } else {
+      selectNativeOrder();
+    }
+    // Clicking a native column header also changes the selection in the menu.
+    table.tHead.addEventListener('click', selectNativeOrder);
+    select.addEventListener('change', () => {
+      const [field, direction] = select.value.split('-');
+      if (field === 'type') {
+        applyTypeOrder();
+        return;
+      }
+      const index = columns.indexOf(field);
+      nativeTable.tablesortby(index, direction === 'desc');
+      localStorage.setItem('sortColumn', String(index + 1));
+      localStorage.setItem('sortDirectionClass', 'sort_' + direction);
+      localStorage.removeItem(typePreference);
+    });
+  }
+
   function mount() {
     const breadcrumb = document.querySelector('#maincontainer #breadcrumb');
     const table = document.querySelector('#maincontainer #table');
@@ -290,11 +461,15 @@
     layout.id = 'chfs-paste-layout';
     const files = document.createElement('div');
     files.id = 'chfs-paste-files';
+    const toolbar = document.createElement('div');
+    toolbar.id = 'chfs-file-toolbar';
     breadcrumb.before(layout);
-    files.append(breadcrumb, fileList);
+    files.append(breadcrumb, toolbar, fileList);
     layout.append(boardPanel, files);
     layout.closest('#maincontainer').classList.add('chfs-paste-shell');
     boardPanel.hidden = false;
+    mountFileSorting(toolbar, table);
+    mountFileSearch(toolbar, files, table.tBodies[0]);
 
     const userButton = document.querySelector('#userBtn');
     if (userButton) new MutationObserver(refresh).observe(userButton, { childList: true, subtree: true });
