@@ -1,0 +1,75 @@
+<aside id="chfs-paste-board" aria-labelledby="chfs-paste-title" hidden>
+  <header class="paste-header">
+    <div class="paste-heading">
+      <h2 id="chfs-paste-title">粘贴板</h2>
+      <p data-part="path"></p>
+    </div>
+    <button type="button" class="paste-refresh" data-part="refresh" aria-label="刷新粘贴历史" title="刷新粘贴历史">
+      <span class="glyphicon glyphicon-repeat" aria-hidden="true"></span>
+    </button>
+  </header>
+  <div class="paste-history" data-part="history" aria-label="粘贴历史" hidden>
+    <div class="paste-thread" data-part="thread"></div>
+  </div>
+  <p class="paste-status" data-part="status" role="status"></p>
+  <form class="paste-composer" data-part="composer" hidden>
+    <label class="sr-only" for="chfs-paste-input">粘贴文本或文件</label>
+    <textarea id="chfs-paste-input" data-part="text" rows="3" enterkeyhint="send" placeholder="粘贴文件或输入文字"></textarea>
+    <ul data-part="pending" hidden></ul>
+    <div class="paste-actions">
+      <label class="paste-file">
+        <span class="glyphicon glyphicon-paperclip" aria-hidden="true"></span>
+        <span>选择文件</span>
+        <input type="file" data-part="files" multiple>
+      </label>
+      <button type="submit" class="paste-send" data-part="send">发送</button>
+    </div>
+  </form>
+</aside>
+<style>
+#maincontainer.chfs-paste-shell { width: min(1440px, calc(100% - 36px)); }
+#chfs-paste-layout { display: grid; grid-template-columns: minmax(310px, 39%) minmax(0, 1fr); align-items: start; gap: 18px; margin-top: 12px; }
+#chfs-paste-files { min-width: 0; }
+#chfs-paste-files > #breadcrumb { margin-top: 0; }
+#chfs-paste-files #table th { white-space: nowrap; }
+#chfs-paste-board { display: flex; flex-direction: column; min-width: 0; height: 680px; height: clamp(480px, calc(100dvh - 150px), 820px); border: 1px solid #dce2df; border-radius: 12px; overflow: hidden; background: #f3f5f4; color: #22322b; text-align: left; }
+#chfs-paste-board .paste-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; border-bottom: 1px solid #e1e6e3; background: #fff; }
+#chfs-paste-board .paste-heading { min-width: 0; }
+#chfs-paste-board h2 { margin: 0 0 3px; font-size: 17px; font-weight: 600; }
+#chfs-paste-board p { margin: 0; overflow-wrap: anywhere; }
+#chfs-paste-board [data-part=path] { font-size: 12px; color: #607168; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chfs-paste-board button { border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; }
+#chfs-paste-board .paste-refresh { flex: none; width: 34px; height: 34px; color: #4c6559; }
+#chfs-paste-board .paste-refresh:hover { background: #eef3f0; }
+#chfs-paste-board button:disabled { opacity: .55; }
+#chfs-paste-board :focus-visible { outline: 2px solid #267556; outline-offset: 2px; }
+#chfs-paste-board .paste-history { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 8px 18px 14px; }
+#chfs-paste-board .paste-thread { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+#chfs-paste-board time { display: block; padding: 12px 0 9px; text-align: center; color: #626f68; font-size: 12px; }
+#chfs-paste-board article { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 7px; overflow-wrap: anywhere; }
+#chfs-paste-board .paste-bubble { display: block; width: fit-content; max-width: 88%; padding: 9px 12px; border-radius: 12px 3px 12px 12px; background: #cef0d6; color: #19352b; text-align: left; }
+#chfs-paste-board article pre { padding: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: inherit; border: 0; background: transparent; }
+#chfs-paste-board article .paste-copy { padding: 2px 5px; margin: 2px 0 0; color: #456355; font-size: 12px; }
+#chfs-paste-board article .paste-copy:hover { background: #e6ede9; }
+#chfs-paste-board .paste-attachment { display: flex; align-items: center; gap: 9px; min-width: 0; text-decoration: none; }
+#chfs-paste-board .paste-attachment:hover .paste-attachment-name { text-decoration: underline; }
+#chfs-paste-board .paste-attachment-icon { flex: none; display: inline-grid; place-items: center; width: 29px; height: 34px; border-radius: 5px; background: #fff9; color: #315f4d; }
+#chfs-paste-board .paste-attachment-name { min-width: 0; }
+#chfs-paste-board .paste-status { flex: none; padding: 6px 15px; color: #526259; font-size: 12px; }
+#chfs-paste-board .paste-status:empty { display: none; }
+#chfs-paste-board .paste-history[hidden] + .paste-status { padding: 18px 12px; margin-block: auto; text-align: center; }
+#chfs-paste-board .paste-composer { flex: none; padding: 10px 14px 12px; border-top: 1px solid #dce2df; background: #fff; }
+#chfs-paste-board textarea { display: block; width: 100%; min-height: 52px; max-height: 120px; padding: 3px 1px; margin: 0 0 7px; border: 0; resize: vertical; background: transparent; color: inherit; }
+#chfs-paste-board .paste-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#chfs-paste-board .paste-file { position: relative; display: flex; align-items: center; gap: 5px; margin: 0; padding: 4px 0; cursor: pointer; color: #406355; font-size: 13px; font-weight: 400; }
+#chfs-paste-board .paste-file:focus-within { outline: 2px solid #267556; outline-offset: 3px; }
+#chfs-paste-board .paste-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#chfs-paste-board .paste-send { padding: 5px 16px; color: #fff; background: #26664f; border-color: #26664f; }
+#chfs-paste-board [data-part=pending] { max-height: 80px; overflow: auto; margin: 0 0 8px; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+#chfs-paste-board[hidden], #chfs-paste-board [hidden] { display: none !important; }
+@media (max-width: 760px) {
+  #maincontainer.chfs-paste-shell { width: 100%; }
+  #chfs-paste-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #chfs-paste-board { height: clamp(390px, 57dvh, 610px); }
+}
+</style>
